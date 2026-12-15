@@ -256,8 +256,6 @@ void Release()
 
 int main()
 {
-    // SFML 3.x. Запрашиваем контекст OpenGL 3.3 compatibility,
-    // поскольку используем VBO без VAO, как в лабораторной 10.
     sf::ContextSettings settings{};
     settings.majorVersion = 3;
     settings.minorVersion = 3;
@@ -296,7 +294,7 @@ int main()
     Resize(window.getSize().x, window.getSize().y);
     std::cout << "1 - Constant, 2 - Uniform, 3 - Gradient, Esc - Exit\n";
     const char* titles[3] = {
-        "Lab 11 | 1: Constant", "Lab 11 | 2: Uniform", "Lab 11 | 3: Gradient"
+        "Lab 11"
     };
 
     // Не закрываем контекст до освобождения ресурсов OpenGL.

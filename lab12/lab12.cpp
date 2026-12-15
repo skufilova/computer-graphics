@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <GL/glew.h>
 #include <SFML/Window.hpp>
+#include <SFML/Graphics/Image.hpp>
 #include <SFML/System.hpp>
 #include <iostream>
 #include <vector>
@@ -12,8 +13,6 @@
 #include <iomanip>
 #include <sstream>
 
-// Laboratory 12. SFML 3, GLEW, C++17, OpenGL 3.3 compatibility.
-// All vertex coordinates, RGB colors and UV coordinates are stored in VBOs.
 struct Vertex {
     GLfloat x, y, z;
     GLfloat r, g, b;
@@ -55,11 +54,11 @@ void main() {
     vUV = texCoord;
 
     if (uMode == 4) {
-        // Independent scaling of the circle along X and Y.
+        // Ќезависимое масштабирование круга по ос€м X и Y.
         gl_Position = vec4(coord.xy * uScale * uAspect, 0.0, 1.0);
     } else {
-        // Fixed rotations around Y (35 degrees) and X (25 degrees).
-        // They make several faces visible simultaneously.
+        // ‘иксированные повороты вокруг осей Y (35 градусов) и X (25 градусов).
+        // Ѕлагодар€ поворотам одновременно видно несколько граней.
         float cy = cos(radians(35.0));
         float sy = sin(radians(35.0));
         float cx = cos(radians(25.0));
@@ -69,11 +68,11 @@ void main() {
                      -sy * coord.x + cy * coord.z);
         p = vec3(p.x, cx * p.y - sx * p.z, sx * p.y + cx * p.z);
 
-        // The tetrahedron moves along the world axes.
+        // ѕеремещение тетраэдра вдоль мировых осей.
         if (uMode == 1)
             p += uOffset;
 
-        // Perspective projection: movement along Z changes apparent size.
+        // ѕерспективна€ проекци€: перемещение по Z мен€ет видимый размер объекта.
         float d = 3.0 - p.z;
         float n = 0.1;
         float f = 20.0;
@@ -99,14 +98,14 @@ out vec4 color;
 void main() {
     if (uMode == 2) {
         vec4 t = texture(texture1, vUV);
-        // 0: texture only; 1: texture multiplied by vertex color.
-        color = mix(t, t * vec4(vColor, 1.0), uColorMix);
+        // 0 Ч только фотографи€, 1 Ч только градиент цветов вершин.
+        color = mix(t, vec4(vColor, 1.0), uColorMix);
     } else if (uMode == 3) {
         vec4 t1 = texture(texture1, vUV);
         vec4 t2 = texture(texture2, vUV);
         color = mix(t1, t2, uTextureMix);
     } else {
-        // Rasterization interpolates the vertex colors automatically.
+        // ѕри растеризации цвета вершин автоматически интерполируютс€.
         color = vec4(vColor, 1.0);
     }
 }
@@ -158,7 +157,6 @@ bool InitShader() {
     UTextureMix = glGetUniformLocation(Program, "uTextureMix");
 
     glUseProgram(Program);
-    // Samplers refer to texture units 0 and 1, not texture object IDs.
     glUniform1i(glGetUniformLocation(Program, "texture1"), 0);
     glUniform1i(glGetUniformLocation(Program, "texture2"), 1);
     glUseProgram(0);
@@ -166,38 +164,36 @@ bool InitShader() {
 }
 
 void UploadMesh(Mesh& mesh, const std::vector<Vertex>& vertices,
-                GLenum primitive = GL_TRIANGLES) {
+    GLenum primitive = GL_TRIANGLES) {
     mesh.count = static_cast<GLsizei>(vertices.size());
     mesh.primitive = primitive;
     glGenBuffers(1, &mesh.VBO);
     glBindBuffer(GL_ARRAY_BUFFER, mesh.VBO);
     glBufferData(GL_ARRAY_BUFFER,
-                 vertices.size() * sizeof(Vertex),
-                 vertices.data(), GL_STATIC_DRAW);
+        vertices.size() * sizeof(Vertex),
+        vertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-// Task 1: four triangular faces, four differently colored corners.
 void InitTetrahedron() {
-    const Vertex a = { 0.00f,  0.83f,  0.00f, 1, 0, 0, 0, 0};
-    const Vertex b = {-0.78f, -0.28f,  0.45f, 0, 1, 0, 0, 0};
-    const Vertex c = { 0.78f, -0.28f,  0.45f, 0, 0, 1, 0, 0};
-    const Vertex d = { 0.00f, -0.28f, -0.90f, 1, 1, 0, 0, 0};
-    UploadMesh(tetrahedron, {a,b,c, a,c,d, a,d,b, b,d,c});
+    const Vertex a = { 0.00f,  0.83f,  0.00f, 1, 0, 0, 0, 0 };
+    const Vertex b = { -0.78f, -0.28f,  0.45f, 0, 1, 0, 0, 0 };
+    const Vertex c = { 0.78f, -0.28f,  0.45f, 0, 0, 1, 0, 0 };
+    const Vertex d = { 0.00f, -0.28f, -0.90f, 1, 1, 0, 0, 0 };
+    UploadMesh(tetrahedron, { a,b,c, a,c,d, a,d,b, b,d,c });
 }
 
-// Tasks 2 and 3: 6 faces, 2 triangles per face, 36 vertices.
 void InitCube() {
     const float h = 0.62f;
     const Vertex corners[8] = {
-        {-h,-h,-h, 1.0f,0.2f,0.2f, 0,0},
-        { h,-h,-h, 0.2f,1.0f,0.2f, 0,0},
-        { h, h,-h, 0.2f,0.4f,1.0f, 0,0},
-        {-h, h,-h, 1.0f,1.0f,0.2f, 0,0},
-        {-h,-h, h, 1.0f,0.3f,1.0f, 0,0},
-        { h,-h, h, 0.2f,1.0f,1.0f, 0,0},
-        { h, h, h, 1.0f,0.6f,0.2f, 0,0},
-        {-h, h, h, 0.7f,0.3f,1.0f, 0,0}
+        {-h,-h,-h, 1,0,0, 0,0},
+        { h,-h,-h, 0,0,0, 0,0},
+        { h, h,-h, 0,1,0, 0,0}, // зелЄный
+        {-h, h,-h, 1,1,0, 0,0}, // жЄлтый
+        {-h,-h, h, 1,0,1, 0,0}, // пурпурный
+        { h,-h, h, 0,0,1, 0,0}, // синий
+        { h, h, h, 0,1,1, 0,0}, // голубой
+        {-h, h, h, 1,1,1, 0,0}  // белый
     };
     std::vector<Vertex> vertices;
     auto face = [&](int a, int b, int c, int d) {
@@ -206,45 +202,45 @@ void InitCube() {
         q.u = 1; q.v = 0;
         r.u = 1; r.v = 1;
         s.u = 0; s.v = 1;
-        vertices.insert(vertices.end(), {p,q,r, p,r,s});
-    };
-    face(4,5,6,7); // front
-    face(1,0,3,2); // back
-    face(0,4,7,3); // left
-    face(5,1,2,6); // right
-    face(7,6,2,3); // top
-    face(0,1,5,4); // bottom
+        vertices.insert(vertices.end(), { p,q,r, p,r,s });
+        };
+    face(4, 5, 6, 7); // передн€€ грань
+    face(1, 0, 3, 2); // задн€€ грань
+    face(0, 4, 7, 3); // лева€ грань
+    face(5, 1, 2, 6); // права€ грань
+    face(7, 6, 2, 3); // верхн€€ грань
+    face(0, 1, 5, 4); // нижн€€ грань
     UploadMesh(cube, vertices);
 }
 
-// Hue in [0,1), Saturation = Value = 1.
+// ÷ветовой тон Hue в диапазоне [0, 1), насыщенность и €ркость равны 1.
 std::array<float, 3> HueToRGB(float hue) {
     float h = (hue - std::floor(hue)) * 6.0f;
     int sector = static_cast<int>(h);
     float f = h - sector;
     switch (sector) {
-        case 0: return {1, f, 0};
-        case 1: return {1-f, 1, 0};
-        case 2: return {0, 1, f};
-        case 3: return {0, 1-f, 1};
-        case 4: return {f, 0, 1};
-        default: return {1, 0, 1-f};
+    case 0: return { 1, f, 0 };
+    case 1: return { 1 - f, 1, 0 };
+    case 2: return { 0, 1, f };
+    case 3: return { 0, 1 - f, 1 };
+    case 4: return { f, 0, 1 };
+    default: return { 1, 0, 1 - f };
     }
 }
 
-// Task 4: a triangle fan, white center and full Hue spectrum at the rim.
+// «адание 4: веер треугольников, белый центр и полный спектр Hue по окружности.
 void InitCircle() {
     const int N = 180;
     const float pi = 3.14159265358979323846f;
     const float radius = 0.65f;
     std::vector<Vertex> vertices;
-    vertices.push_back({0,0,0, 1,1,1, 0,0});
+    vertices.push_back({ 0,0,0, 1,1,1, 0,0 });
     for (int i = 0; i <= N; ++i) {
         float hue = static_cast<float>(i) / N;
         float angle = 2.0f * pi * hue;
         auto rgb = HueToRGB(hue);
-        vertices.push_back({radius * std::cos(angle), radius * std::sin(angle), 0,
-                            rgb[0], rgb[1], rgb[2], 0, 0});
+        vertices.push_back({ radius * std::cos(angle), radius * std::sin(angle), 0,
+                            rgb[0], rgb[1], rgb[2], 0, 0 });
     }
     UploadMesh(circle, vertices, GL_TRIANGLE_FAN);
 }
@@ -255,48 +251,39 @@ void InitVBO() {
     InitCircle();
 }
 
-// Two independent 2D textures. No external image files are required.
-void InitTextures() {
-    const int N = 256;
-    std::vector<unsigned char> pixels(N * N * 4);
-    glGenTextures(2, textures);
-    for (int t = 0; t < 2; ++t) {
-        for (int y = 0; y < N; ++y) {
-            for (int x = 0; x < N; ++x) {
-                int i = (y * N + x) * 4;
-                if (t == 0) {
-                    bool light = ((x / 32 + y / 32) % 2 == 0);
-                    pixels[i]     = light ? 245 : 70;
-                    pixels[i + 1] = light ? 245 : 115;
-                    pixels[i + 2] = light ? 230 : 190;
-                } else {
-                    int row = y / 32;
-                    int bx = (x + (row % 2) * 32) % 64;
-                    bool mortar = (bx < 3 || y % 32 < 3);
-                    int shade = ((x / 64 + row) % 3) * 12;
-                    pixels[i]     = mortar ? 230 : static_cast<unsigned char>(190 + shade);
-                    pixels[i + 1] = mortar ? 220 : static_cast<unsigned char>(75 + shade);
-                    pixels[i + 2] = mortar ? 205 : 40;
-                }
-                pixels[i + 3] = 255;
-            }
-        }
-        glBindTexture(GL_TEXTURE_2D, textures[t]);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, N, N, 0,
-                     GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-        glGenerateMipmap(GL_TEXTURE_2D);
+// «агрузка фотографии JPG через SFML и передача еЄ пикселей в OpenGL.
+bool LoadTexture(GLuint id, const char* filename) {
+    sf::Image image;
+    if (!image.loadFromFile(filename)) {
+        std::cerr << "Cannot load texture: " << filename << '\n';
+        return false;
     }
+
+    image.flipVertically();
+    const auto size = image.getSize();
+    glBindTexture(GL_TEXTURE_2D, id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+        static_cast<GLsizei>(size.x), static_cast<GLsizei>(size.y), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, image.getPixelsPtr());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
+    return true;
+}
+
+bool InitTextures() {
+    glGenTextures(2, textures);
+    return LoadTexture(textures[0], "texture1.jpg") &&
+        LoadTexture(textures[1], "texture2.jpg");
 }
 
 bool Init() {
     if (!InitShader()) return false;
     InitVBO();
-    InitTextures();
+    if (!InitTextures()) return false;
     glClearColor(0.08f, 0.08f, 0.10f, 1.0f);
     glEnable(GL_DEPTH_TEST);
     return glGetError() == GL_NO_ERROR;
@@ -307,14 +294,14 @@ void Draw(unsigned int width, unsigned int height) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glUseProgram(Program);
 
-    // Values controlled by the keyboard are sent through uniforms.
+    // «начени€, измен€емые с клавиатуры, передаютс€ через uniform-переменные.
     glUniform1i(UMode, mode);
     glUniform3f(UOffset, tx, ty, tz);
     glUniform2f(UScale, scaleX, scaleY);
     glUniform1f(UColorMix, colorMix);
     glUniform1f(UTextureMix, textureMix);
     float w = static_cast<float>(width), h = static_cast<float>(height);
-    glUniform2f(UAspect, std::min(1.0f, h/w), std::min(1.0f, w/h));
+    glUniform2f(UAspect, std::min(1.0f, h / w), std::min(1.0f, w / h));
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, textures[0]);
@@ -324,14 +311,12 @@ void Draw(unsigned int width, unsigned int height) {
     const Mesh& mesh = mode == 1 ? tetrahedron : (mode == 4 ? circle : cube);
     glBindBuffer(GL_ARRAY_BUFFER, mesh.VBO);
 
-    // Interleaved VBO: x y z | r g b | u v.
-    // Like lab 11, this uses the default compatibility context, without a VAO.
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                          reinterpret_cast<const void*>(offsetof(Vertex, x)));
+        reinterpret_cast<const void*>(offsetof(Vertex, x)));
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                          reinterpret_cast<const void*>(offsetof(Vertex, r)));
+        reinterpret_cast<const void*>(offsetof(Vertex, r)));
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                          reinterpret_cast<const void*>(offsetof(Vertex, u)));
+        reinterpret_cast<const void*>(offsetof(Vertex, u)));
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
     glEnableVertexAttribArray(2);
@@ -372,17 +357,20 @@ void KeyboardControl(float dt) {
         if (pressed(Key::Up))    ty += move;
         if (pressed(Key::Q))     tz -= move;
         if (pressed(Key::E))     tz += move;
-        // Keep the entire object in front of the camera.
+        // ќграничиваем смещение, чтобы объект оставалс€ перед камерой.
         tz = std::clamp(tz, -2.0f, 1.2f);
-    } else if (mode == 2) {
+    }
+    else if (mode == 2) {
         if (pressed(Key::Left))  colorMix -= change;
         if (pressed(Key::Right)) colorMix += change;
         colorMix = std::clamp(colorMix, 0.0f, 1.0f);
-    } else if (mode == 3) {
+    }
+    else if (mode == 3) {
         if (pressed(Key::Left))  textureMix -= change;
         if (pressed(Key::Right)) textureMix += change;
         textureMix = std::clamp(textureMix, 0.0f, 1.0f);
-    } else if (mode == 4) {
+    }
+    else if (mode == 4) {
         if (pressed(Key::Left))  scaleX -= change;
         if (pressed(Key::Right)) scaleX += change;
         if (pressed(Key::Down))  scaleY -= change;
@@ -396,11 +384,11 @@ std::string Title() {
     std::ostringstream s;
     s << std::fixed << std::setprecision(2) << "Lab 12 | 1-4 | ";
     switch (mode) {
-        case 1: s << "Tetrahedron | Arrows: X/Y, Q/E: Z"; break;
-        case 2: s << "Texture + color | Left/Right: " << colorMix; break;
-        case 3: s << "Two textures | Left/Right: " << textureMix; break;
-        case 4: s << "HSV circle | Left/Right: X=" << scaleX
-                  << " | Down/Up: Y=" << scaleY; break;
+    case 1: s << "Tetrahedron | Arrows: X/Y, Q/E: Z"; break;
+    case 2: s << "Texture + color | Left/Right: " << colorMix; break;
+    case 3: s << "Two textures | Left/Right: " << textureMix; break;
+    case 4: s << "HSV circle | Left/Right: X=" << scaleX
+        << " | Down/Up: Y=" << scaleY; break;
     }
     return s.str();
 }
@@ -412,8 +400,8 @@ int main() {
     settings.minorVersion = 3;
     settings.attributeFlags = sf::ContextSettings::Default;
 
-    sf::Window window(sf::VideoMode({900u, 700u}), "Lab 12",
-                      sf::Style::Default, sf::State::Windowed, settings);
+    sf::Window window(sf::VideoMode({ 900u, 700u }), "Lab 12",
+        sf::Style::Default, sf::State::Windowed, settings);
     window.setActive(true);
     window.setVerticalSyncEnabled(true);
     glewExperimental = GL_TRUE;
@@ -421,7 +409,7 @@ int main() {
         std::cerr << "GLEW initialization failed\n";
         return 1;
     }
-    // Some GLEW versions leave a harmless error after initialization.
+    // Ќекоторые версии GLEW после инициализации оставл€ют некритичную ошибку.
     while (glGetError() != GL_NO_ERROR) {}
     GLint profile = 0;
     glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
@@ -467,7 +455,7 @@ int main() {
         Draw(size.x, size.y);
         window.display();
     }
-    // Free resources before closing the OpenGL context.
+    // ќсвобождаем ресурсы перед закрытием контекста OpenGL.
     Release();
     window.close();
     return 0;
